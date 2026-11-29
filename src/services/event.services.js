@@ -160,14 +160,22 @@ const createSingleEvent = async (eventData) => {
 
     if (requiresBlocklistCheck) {
       const ruleQuery = `
-        SELECT category_id, action_id FROM system_blocklist 
-        WHERE active = true AND rule_type = $1 AND value = $2
-        UNION
-        SELECT category_id, action_id FROM custom_blocklist 
-        WHERE active = true AND rule_type = $1 AND value = $2
-        LIMIT 1;
-      `;
-      const ruleResult = await client.query(ruleQuery, [event_type, normalizedValue]);
+  SELECT category_id, action_id FROM system_blocklist
+  WHERE active = true AND rule_type = $1 AND value = $2
+  UNION
+  SELECT category_id, action_id FROM custom_blocklist
+  WHERE active = true AND rule_type = $1 AND value = $2
+    AND id_user = (
+      SELECT id_user FROM devices WHERE id = $3
+    )
+  LIMIT 1;
+`;
+
+const ruleResult = await client.query(ruleQuery, [
+  event_type,
+  normalizedValue,
+  device.id
+]);
 
       if (ruleResult.rows.length > 0) {
         categoryId = ruleResult.rows[0].category_id;
