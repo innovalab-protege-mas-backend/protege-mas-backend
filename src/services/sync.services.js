@@ -20,27 +20,12 @@ function mapAction(actionId, ruleType) {
   return ruleType === 'keyword' ? 'alert' : 'block';
 }
 
-async function assertNotInSystemBlocklist({ ruleType, normalizedValue }) {
-  const systemRuleCheck = await db.query(
-    `SELECT id FROM system_blocklist
-    WHERE active = true AND rule_type = $1 AND value = $2
-    LIMIT 1`,
-    [ruleType, normalizedValue]
-  );
-
-  if (systemRuleCheck.rows.length > 0) {
-    const error = new Error('Esa regla ya existe en la lista general del sistema.');
-    error.statusCode = 400;
-    throw error;
-  }
-}
-
 class SyncService {
   async getSystemRules({ clientVersion, clientChecksum }) {
     // 1. Obtenemos el conteo, la versión máxima y el hash de contenido (incluyendo acción)
     const metaQuery = await db.query(`
-      SELECT
-        COUNT(*)::int as total,
+      SELECT 
+        COUNT(*)::int as total, 
         COALESCE(MAX(version_id), MAX(id), 0) as max_version,
         COALESCE(
           md5(
@@ -51,7 +36,7 @@ class SyncService {
           ),
           $1
         ) as content_hash
-      FROM system_blocklist
+      FROM system_blocklist 
       WHERE active = true
     `, [EMPTY_CHECKSUM]);
 
@@ -125,8 +110,8 @@ class SyncService {
    */
   async getCustomRulesForUser({ userId }) {
     const rulesResult = await db.query(
-      `SELECT id, value, rule_type, action_id, creation_time
-       FROM custom_blocklist
+      `SELECT id, value, rule_type, action_id, creation_time 
+       FROM custom_blocklist 
        WHERE id_user = $1 AND active = true
        ORDER BY creation_time DESC`,
       [userId]
@@ -176,9 +161,6 @@ class SyncService {
     }
 
     const cleanvalue = normalizeValue(ruleType, value);
-
-    // Verificar que no exista ya en la lista general del sistema
-    await assertNotInSystemBlocklist({ ruleType, normalizedValue: cleanvalue });
 
     const resolvedCategoryId = categoryId ?? 2; // 2: Apuestas y Juegos de Azar
     const defaultActionId = ruleType === 'keyword' ? 2 : 1; // keyword -> 2 (alert), domain/regex -> 1 (block)
@@ -265,28 +247,7 @@ class SyncService {
       throw error;
     }
 
-    const existingRuleRes = await db.query(
-      `SELECT id, value, rule_type FROM custom_blocklist
-       WHERE id = $1 AND id_user = $2 AND active = true`,
-      [ruleId, userId]
-    );
-
-    if (existingRuleRes.rows.length === 0) {
-      const error = new Error('Regla no encontrada o no pertenece al usuario.');
-      error.statusCode = 404;
-      throw error;
-    }
-
-    const currentRule = existingRuleRes.rows[0];
-    const effectiveRuleType = ruleType || currentRule.rule_type;
-    const effectiveValue = value ? normalizeValue(effectiveRuleType, value) : currentRule.value;
-
-    await assertNotInSystemBlocklist({
-      ruleType: effectiveRuleType,
-      normalizedValue: effectiveValue
-    });
-
-    const cleanValue = value ? effectiveValue : null;
+    const cleanValue = value ? normalizeValue(ruleType || 'domain', value) : null;
     const resolvedActionId = actionId !== undefined && actionId !== null ? Number(actionId) : null;
 
     try {
@@ -446,7 +407,7 @@ class SyncService {
            ),
            $1
          ) as content_hash
-       FROM custom_blocklist
+       FROM custom_blocklist 
        WHERE id_user = $2 AND active = true`,
       [EMPTY_CHECKSUM, userId]
     );
@@ -477,7 +438,7 @@ class SyncService {
 
     const rulesResult = await db.query(
       `SELECT value, rule_type, action_id
-       FROM custom_blocklist
+       FROM custom_blocklist 
        WHERE id_user = $1 AND active = true
        ORDER BY id ASC`,
       [userId]
