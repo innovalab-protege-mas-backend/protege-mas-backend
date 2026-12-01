@@ -234,7 +234,7 @@ class SyncService {
       return {
         success: true,
         message: 'Regla agregada o actualizada correctamente',
-        data: ruleData
+        data: { ...ruleData, id: createdRule.id }
       };
     } catch (dbError) {
       if (dbError.code === '23505') {
